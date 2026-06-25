@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>スライド ジェネレーター</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@700&family=Noto+Sans+JP:wght@400;500&family=M+PLUS+Rounded+1c:wght@700&family=Klee+One:wght@600&family=Shippori+Mincho:wght@700&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #1a1a2e;
+  font-family: 'Noto Sans JP', sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px;
+  gap: 16px;
+  min-height: 100vh;
+}
+
+.panel {
+  width: 100%;
+  max-width: 900px;
+  background: #22223e;
+  border: 1px solid #3a3a5c;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.panel label { color: #9fb4d0; font-size: 13px; }
+.panel textarea {
+  width: 100%;
+  min-height: 160px;
+  resize: vertical;
+  background: #14142a;
+  color: #e6eefc;
+  border: 1px solid #3a3a5c;
+  border-radius: 6px;
+  padding: 10px;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.panel-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.panel-row > div { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 4px; }
+.panel input[type="text"] {
+  background: #14142a;
+  color: #e6eefc;
+  border: 1px solid #3a3a5c;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+.panel-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.btn {
+  background: #2a2a4a;
+  color: #ccc;
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 10px 22px;
+  font-size: 14px;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  transition: background 0.15s;
+}
+.btn:hover:not(:disabled) { background: #3a3a6a; color: #fff; }
+.btn:disabled { opacity: 0.35; cursor: default; }
+.btn-primary { background: #1a3a5c; color: #7ec8f0; border-color: #2E6A9A; }
+.btn-zip { background: #1a4a2c; color: #7ef0a0; border-color: #2E9A4F; }
+.status { color: #9fb4d0; font-size: 13px; min-height: 18px; }
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+.panel-title { color: #e6eefc; font-size: 14px; font-weight: 600; }
+.panel-arrow { color: #9fb4d0; font-size: 12px; transition: transform 0.15s; }
+.panel.collapsed .panel-arrow { transform: rotate(-90deg); }
+.panel-body { display: flex; flex-direction: column; gap: 10px; }
+.panel.collapsed .panel-body { display: none; }
+.panel select {
+  background: #14142a;
+  color: #e6eefc;
+  border: 1px solid #3a3a5c;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+.hint-small { color: #777; font-size: 11px; }
+.slide-list {
+  max-height: 180px;
+  overflow-y: auto;
+  background: #14142a;
+  border: 1px solid #3a3a5c;
+  border-radius: 6px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.slide-list label {
+  color: #ccc;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.slide-list label:hover { background: #22223e; }
+.illust img { width: 100%; height: auto; border-radius: 4px; display: block; pointer-events: none; }
+.illust { outline: 1px dashed transparent; transition: outline-color 0.15s; z-index: 15; }
+.illust:hover { outline-color: #2E6A9A; }
+.resize-handle {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  background: #1A4F78;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  cursor: se-resize;
+  z-index: 20;
+  touch-action: none;
+}
+.illust-del-btn {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 18px;
+  height: 18px;
+  background: #b03030;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+  z-index: 21;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.illust:hover .illust-del-btn { opacity: 1; }
+.upload-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  background: #14142a;
+  border: 1px solid #3a3a5c;
+  border-radius: 6px;
+  min-height: 64px;
+}
+.upload-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  object-fit: cover;
+  cursor: grab;
+  border: 1px solid #3a3a5c;
+}
+.upload-thumb:active { cursor: grabbing; }
+.key-input-wrap { position: relative; display: flex; }
+.key-input-wrap input { flex: 1; padding-right: 38px; }
+.key-eye-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px 8px;
+  opacity: 0.6;
+  line-height: 1;
+}
+.key-eye-btn:hover { opacity: 1; }
+
+.ui-bar {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.nav-btn {
+  background: #2a2a4a;
+  color: #ccc;
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 8px 20px;
+  font-size: 14px;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  transition: background 0.15s;
+}
+.nav-btn:hover:not(:disabled) { background: #3a3a6a; color: #fff; }
+.nav-btn:disabled { opacity: 0.3; cursor: default; }
+.counter { color: #fff; font-size: 15px; font-weight: 500; min-width: 80px; text-align: center; }
+.hint { color: #666; font-size: 12px; text-align: center; width: 100%; }
+
+.slide-wrapper { width: 100%; max-width: 900px; }
+.aspect { width: 100%; aspect-ratio: 16 / 9; position: relative; background: #2a2a4a; border-radius: 4px; }
+.aspect:empty::after {
+  content: "テキストを入力して「スライド作成」を押してください";
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #666; font-size: 13px; text-align: center; padding: 20px;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  background: #B8DCF0;
+  overflow: hidden;
+  cursor: pointer;
+}
+.slide.active { display: flex; align-items: center; justify-content: flex-start; }
+
+.corner { position: absolute; width: 7%; height: 16%; border-color: #2E6A9A; border-style: solid; opacity: 0.3; }
+.tl { top: 5%; left: 3%; border-width: 2px 0 0 2px; }
+.tr { top: 5%; right: 3%; border-width: 2px 2px 0 0; }
+.bl { bottom: 5%; left: 3%; border-width: 0 0 2px 2px; }
+.br { bottom: 5%; right: 3%; border-width: 0 2px 2px 0; }
+
+.slide-num {
+  position: absolute;
+  top: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: clamp(9px, 1.4vw, 18px);
+  letter-spacing: 0.25em;
+  color: #1A4F78;
+  opacity: 0.55;
+  white-space: nowrap;
+}
+
+.text-area {
+  position: relative;
+  z-index: 10;
+  text-align: left;
+  padding: 6% 10%;
+  width: 100%;
+}
+
+.sentence {
+  font-family: 'Noto Serif JP', serif;
+  font-weight: 700;
+  color: #0a0a0a;
+  line-height: 2.2;
+  letter-spacing: 0.03em;
+  display: block;
+  font-size: clamp(12px, 3.5vw, 31.5px);
+}
+.sentence + .sentence { margin-top: 0.3em; }
+
+ruby rt {
+  font-size: 0.38em;
+  color: #111;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.section-label {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: clamp(7px, 1.2vw, 16px);
+  letter-spacing: 0.3em;
+  color: #1A4F78;
+  opacity: 0.5;
+  white-space: nowrap;
+}
+</style>
+<style id="dynamic-style"></style>
+</head>
+<body>
+
+<div class="panel">
+  <div class="panel-header" onclick="togglePanel(this)">
+    <span class="panel-title">📝 Nội dung &amp; cấu hình</span>
+    <span class="panel-arrow">▾</span>
+  </div>
+  <div class="panel-body">
+  <label for="raw-input">Nội dung (dùng cú pháp 漢字[かんじ] để thêm furigana cho kanji; dòng trống = ngắt slide)</label>
+  <textarea id="raw-input">朝[あさ]、六時[ろくじ]に目覚[めざ]まし時計[どけい]が鳴[な]りました。「リンリン、リンリン。」
+わたしはまだとても眠[ねむ]いです。
+布団[ふとん]の中[なか]はあたたかいです。でも、外[そと]は寒[さむ]いです。
+今[いま]は冬[ふゆ]ですから、毎朝[まいあさ]とても寒[さむ]いです。
+「あと五分[ごふん]だけ……」とわたしは小[ちい]さい声[こえ]で言[い]いました。
+目[め]を閉[と]じました。
+でも、また目覚[めざ]まし時計[どけい]が鳴[な]りました。「リンリン、リンリン。」
+「もう起[お]きなければなりません。」
+わたしはゆっくり起[お]きました。
+布団[ふとん]から出[で]ました。本当[ほんとう]に寒[さむ]いです。
+体[からだ]がふるえました。わたしはすぐにストーブをつけました。
+少[すこ]しずつ部屋[へや]があたたかくなりました。
+窓[まど]を開[あ]けました。外[そと]はまだ暗[くら]いです。
+空[そら]に星[ほし]が見[み]えます。そして、雪[ゆき]が降[ふ]っています。
+道[みち]は白[しろ]いです。木[き]も白[しろ]いです。とてもきれいです。
+「わあ、きれいですね。今日[きょう]は雪[ゆき]です。」
+少[すこ]しうれしくなりました。
+でも、雪[ゆき]の日[ひ]は電車[でんしゃ]が遅[おく]れます。だから、今日[きょう]は早[はや]く家[いえ]を出[で]なければなりません。</textarea>
+  <div class="panel-row">
+    <div>
+      <label for="title-input">Tiêu đề (slide-num)</label>
+      <input type="text" id="title-input" value="留学生の一日">
+    </div>
+    <div>
+      <label for="label-input">Nhãn cấp độ (section-label)</label>
+      <input type="text" id="label-input" value="にほんご　N4 / N5">
+    </div>
+  </div>
+  <div class="panel-actions">
+    <button class="btn btn-primary" id="gen-btn" onclick="generateSlides()">🎬 Tạo slide</button>
+    <button class="btn btn-zip" id="zip-btn" onclick="downloadAllZip()" disabled>📦 Tải tất cả (ZIP)</button>
+    <span class="status" id="status"></span>
+  </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header" onclick="togglePanel(this)">
+    <span class="panel-title">🎨 Tạo hình ảnh AI cho slide đã chọn</span>
+    <span class="panel-arrow">▾</span>
+  </div>
+  <div class="panel-body">
+  <div class="panel-row">
+    <div>
+      <label for="img-provider">API</label>
+      <select id="img-provider" onchange="fetchModelList()">
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="claude">Claude (Anthropic)</option>
+      </select>
+    </div>
+    <div>
+      <label for="img-model">Model</label>
+      <select id="img-model">
+        <option value="gemini-2.5-flash-image">gemini-2.5-flash-image (mặc định)</option>
+      </select>
+      <span class="hint-small" id="model-status"></span>
+    </div>
+  </div>
+  <div>
+    <label for="img-key">API key</label>
+    <div class="key-input-wrap">
+      <input type="password" id="img-key" placeholder="Dán API key tương ứng với API đã chọn ở trên" onchange="fetchModelList()" onblur="fetchModelList()">
+      <button type="button" class="key-eye-btn" id="key-eye-btn" onclick="toggleKeyVisibility()" title="Hiện/ẩn API key">👁</button>
+    </div>
+    <span class="hint-small">Nhập key xong sẽ tự lấy danh sách model. Chỉ Gemini gọi được trực tiếp từ trình duyệt (không backend); Claude không có API tạo ảnh, OpenAI bị chặn CORS khi gọi trực tiếp từ JS phía client.</span>
+  </div>
+  <div class="panel-row">
+    <div>
+      <label for="img-complexity">Độ phức tạp</label>
+      <select id="img-complexity">
+        <option value="simple">Đơn giản</option>
+        <option value="complex">Phức tạp</option>
+      </select>
+    </div>
+    <div>
+      <label for="img-text">Chữ trong ảnh</label>
+      <select id="img-text">
+        <option value="no">Không có chữ</option>
+        <option value="yes">Có chữ</option>
+      </select>
+    </div>
+  </div>
+  <label style="display:flex; align-items:center; gap:6px; font-size:13px; color:#ccc;">
+    <input type="checkbox" id="img-no-border" checked style="width:auto;">
+    Không viền (ảnh tràn đầy khung, không viền/khung trắng quanh ảnh)
+  </label>
+  <div>
+    <label for="img-extra-prompt">Yêu cầu thêm (tuỳ chọn)</label>
+    <input type="text" id="img-extra-prompt" placeholder="VD: màu pastel, không có viền trắng, theo phong cách Ghibli...">
+  </div>
+  <span class="hint-small">Không cần nhập prompt đầy đủ — AI tự lấy nội dung câu của từng slide để tạo ảnh, luôn theo phong cách minh hoạ vector (vector art). Ô trên dùng để thêm yêu cầu riêng nếu muốn.</span>
+  <div>
+    <label>Chọn slide</label>
+    <div class="panel-actions" style="margin-bottom: 6px;">
+      <button class="btn" onclick="selectAllSlides()">☑️ Chọn tất cả</button>
+      <button class="btn" onclick="deselectAllSlides()">☐ Bỏ chọn tất cả</button>
+    </div>
+    <div class="slide-list" id="slide-list"><span class="hint-small">Tạo slide trước để chọn.</span></div>
+  </div>
+  <div class="panel-actions">
+    <button class="btn btn-primary" id="img-btn" onclick="generateImages()" disabled>🎨 Tạo hình ảnh</button>
+    <span class="status" id="img-status"></span>
+  </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header" onclick="togglePanel(this)">
+    <span class="panel-title">📤 Tải ảnh lên (kéo vào slide)</span>
+    <span class="panel-arrow">▾</span>
+  </div>
+  <div class="panel-body">
+    <input type="file" id="upload-input" accept="image/*" multiple onchange="handleUploadFiles(event)">
+    <span class="hint-small">Chọn nhiều ảnh cùng lúc, ảnh sẽ vào khay tạm dưới đây. Kéo từng ảnh từ khay thả vào slide đang xem (slide đang hiện trong khung bên dưới) để chèn ảnh, kéo/resize lại sau khi thả. Bấm ✕ trên ảnh đã chèn để xoá.</span>
+    <div class="upload-tray" id="upload-tray"><span class="hint-small tray-empty-hint">Chưa có ảnh nào được tải lên.</span></div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header" onclick="togglePanel(this)">
+    <span class="panel-title">🎚 Định dạng nội dung slide</span>
+    <span class="panel-arrow">▾</span>
+  </div>
+  <div class="panel-body">
+  <div class="panel-row">
+    <div>
+      <label for="align-h">Canh ngang</label>
+      <select id="align-h" onchange="applySlideStyle()">
+        <option value="left">Trái</option>
+        <option value="center">Giữa</option>
+        <option value="right">Phải</option>
+      </select>
+    </div>
+    <div>
+      <label for="align-v">Canh dọc</label>
+      <select id="align-v" onchange="applySlideStyle()">
+        <option value="flex-start">Trên</option>
+        <option value="center" selected>Giữa</option>
+        <option value="flex-end">Dưới</option>
+      </select>
+    </div>
+  </div>
+  <div class="panel-row">
+    <div>
+      <label for="pad-top">Lề trên (px)</label>
+      <input type="number" id="pad-top" value="54" min="0" oninput="applySlideStyle()">
+    </div>
+    <div>
+      <label for="pad-right">Lề phải (px)</label>
+      <input type="number" id="pad-right" value="90" min="0" oninput="applySlideStyle()">
+    </div>
+  </div>
+  <div class="panel-row">
+    <div>
+      <label for="pad-bottom">Lề dưới (px)</label>
+      <input type="number" id="pad-bottom" value="54" min="0" oninput="applySlideStyle()">
+    </div>
+    <div>
+      <label for="pad-left">Lề trái (px)</label>
+      <input type="number" id="pad-left" value="90" min="0" oninput="applySlideStyle()">
+    </div>
+  </div>
+  <div class="panel-row">
+    <div>
+      <label for="font-family">Font chữ</label>
+      <select id="font-family" onchange="applySlideStyle()">
+        <option value="'Noto Serif JP', serif">Noto Serif JP (mặc định)</option>
+        <option value="'Noto Sans JP', sans-serif">Noto Sans JP</option>
+        <option value="'M PLUS Rounded 1c', sans-serif">M PLUS Rounded 1c</option>
+        <option value="'Klee One', cursive">Klee One</option>
+        <option value="'Shippori Mincho', serif">Shippori Mincho</option>
+        <option value="'Yuji Syuku', serif">Yuji Syuku</option>
+      </select>
+    </div>
+    <div>
+      <label for="font-size">Cỡ chữ (px, để trống = tự responsive)</label>
+      <input type="number" id="font-size" placeholder="VD: 40" min="8" oninput="applySlideStyle()">
+    </div>
+  </div>
+  <div class="panel-actions">
+    <button class="btn" onclick="resetSlideStyle()">↺ Khôi phục mặc định</button>
+    <span class="hint-small">Furigana (ruby) tự co giãn theo cỡ chữ và đổi theo font đã chọn.</span>
+  </div>
+  </div>
+</div>
+
+<div class="ui-bar">
+  <button class="nav-btn" id="prev" onclick="move(-1)" disabled>← 前へ</button>
+  <div class="counter"><span id="cur">0</span> / <span id="tot">0</span></div>
+  <button class="nav-btn" id="next" onclick="move(1)" disabled>次へ →</button>
+</div>
+
+<div class="slide-wrapper">
+  <div class="aspect" id="stage"></div>
+</div>
+
+<p class="hint">← → キーボードで移動 ／ スライドをクリックで次へ</p>
+
+<script>
+let slides = [];
+let slideTexts = [];
+let cur = 0;
+const stage = document.getElementById('stage');
+const statusEl = document.getElementById('status');
+
+const MAX_CHARS_PER_LINE = 20;
+const MAX_LINES_PER_SLIDE = 4;
+const MAX_SENTENCES_PER_SLIDE = 2;
+
+function togglePanel(headerEl) {
+  headerEl.closest('.panel').classList.toggle('collapsed');
+}
+
+function applySlideStyle() {
+  const alignH = document.getElementById('align-h').value;
+  const alignV = document.getElementById('align-v').value;
+  const padTop = document.getElementById('pad-top').value || 0;
+  const padRight = document.getElementById('pad-right').value || 0;
+  const padBottom = document.getElementById('pad-bottom').value || 0;
+  const padLeft = document.getElementById('pad-left').value || 0;
+  const fontFamily = document.getElementById('font-family').value;
+  const fontSize = document.getElementById('font-size').value;
+
+  const justify = alignH === 'left' ? 'flex-start' : alignH === 'right' ? 'flex-end' : 'center';
+
+  let css = `
+    .slide.active, .slide { align-items: ${alignV}; justify-content: ${justify}; }
+    .text-area { text-align: ${alignH}; padding: ${padTop}px ${padRight}px ${padBottom}px ${padLeft}px; }
+    .sentence, ruby rt { font-family: ${fontFamily}; }
+  `;
+  if (fontSize) {
+    css += `.sentence { font-size: ${fontSize}px; }`;
+  }
+  document.getElementById('dynamic-style').textContent = css;
+}
+
+function resetSlideStyle() {
+  document.getElementById('align-h').value = 'left';
+  document.getElementById('align-v').value = 'center';
+  document.getElementById('pad-top').value = 54;
+  document.getElementById('pad-right').value = 90;
+  document.getElementById('pad-bottom').value = 54;
+  document.getElementById('pad-left').value = 90;
+  document.getElementById('font-family').value = "'Noto Serif JP', serif";
+  document.getElementById('font-size').value = '';
+  applySlideStyle();
+}
+
+function toggleKeyVisibility() {
+  const input = document.getElementById('img-key');
+  const btn = document.getElementById('key-eye-btn');
+  const hidden = input.type === 'password';
+  input.type = hidden ? 'text' : 'password';
+  btn.textContent = hidden ? '🙈' : '👁';
+}
+
+function setModelOptions(models, statusText) {
+  const select = document.getElementById('img-model');
+  const modelStatus = document.getElementById('model-status');
+  if (models && models.length) {
+    select.innerHTML = models.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+  }
+  modelStatus.textContent = statusText || '';
+}
+
+async function fetchModelList() {
+  const provider = document.getElementById('img-provider').value;
+  const apiKey = document.getElementById('img-key').value.trim();
+  const modelStatus = document.getElementById('model-status');
+  if (!apiKey) return;
+
+  modelStatus.textContent = 'Đang lấy danh sách model...';
+  try {
+    if (provider === 'gemini') {
+      const models = await fetchGeminiModels(apiKey);
+      setModelOptions(models, `Đã tải ${models.length} model.`);
+    } else if (provider === 'openai') {
+      const models = await fetchOpenAiModels(apiKey);
+      setModelOptions(models, `Đã tải ${models.length} model.`);
+    } else if (provider === 'claude') {
+      const models = await fetchClaudeModels(apiKey);
+      setModelOptions(models, `Đã tải ${models.length} model. (Lưu ý: Claude không có model tạo ảnh)`);
+    }
+  } catch (e) {
+    modelStatus.textContent = `Không lấy được danh sách model: ${e.message}`;
+  }
+}
+
+async function fetchGeminiModels(apiKey) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const all = (data.models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map(m => m.name.replace(/^models\//, ''));
+  const imageModels = all.filter(n => /image/i.test(n));
+  const list = imageModels.length ? imageModels : all;
+  list.sort();
+  return list;
+}
+
+async function fetchOpenAiModels(apiKey) {
+  const res = await fetch('https://api.openai.com/v1/models', {
+    headers: { Authorization: `Bearer ${apiKey}` }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const all = (data.data || []).map(m => m.id);
+  const imageModels = all.filter(n => /image|dall-e/i.test(n));
+  const list = (imageModels.length ? imageModels : all).sort();
+  return list;
+}
+
+async function fetchClaudeModels(apiKey) {
+  const res = await fetch('https://api.anthropic.com/v1/models', {
+    headers: {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  return (data.data || []).map(m => m.id).sort();
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function visibleLen(raw) {
+  return raw.replace(/\[[^\[\]]+\]/g, '').length;
+}
+
+function estimatedLines(raw) {
+  return Math.max(1, Math.ceil(visibleLen(raw) / MAX_CHARS_PER_LINE));
+}
+
+function toRubyHtml(raw) {
+  return escapeHtml(raw).replace(/([一-鿿々]+)\[([^\[\]]+)\]/g, '<ruby>$1<rt>$2</rt></ruby>');
+}
+
+function splitIntoSentenceUnits(rawText) {
+  const lines = rawText.split('\n');
+  const units = [];
+  let pendingBreak = false;
+  for (const line of lines) {
+    if (line.trim() === '') { pendingBreak = true; continue; }
+    const parts = line.match(/[^。！？]*[。！？]」?|[^。！？]+$/g) || [line];
+    for (const part of parts) {
+      if (!part.trim()) continue;
+      units.push({ text: part, breakBefore: pendingBreak });
+      pendingBreak = false;
+    }
+  }
+  return units;
+}
+
+function buildSlideGroups(rawText) {
+  const units = splitIntoSentenceUnits(rawText);
+  const groups = [];
+  let cur = [];
+  let curLines = 0;
+  for (const unit of units) {
+    const estLines = estimatedLines(unit.text);
+    if (cur.length > 0 && (unit.breakBefore || cur.length >= MAX_SENTENCES_PER_SLIDE || curLines + estLines > MAX_LINES_PER_SLIDE)) {
+      groups.push(cur);
+      cur = [];
+      curLines = 0;
+    }
+    cur.push(unit.text);
+    curLines += estLines;
+  }
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+
+function slideTemplate(group, idx, titlePrefix, sectionLabel) {
+  const num = String(idx + 1).padStart(2, '0');
+  const sentences = group.map(s => `<span class="sentence">${toRubyHtml(s)}</span>`).join('\n    ');
+  return `
+<div class="slide${idx === 0 ? ' active' : ''}">
+  <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+  <div class="slide-num">${escapeHtml(titlePrefix)}　No.${num}</div>
+  <div class="text-area">
+    ${sentences}
+  </div>
+  <div class="section-label">${escapeHtml(sectionLabel)}</div>
+</div>`;
+}
+
+function generateSlides() {
+  const raw = document.getElementById('raw-input').value;
+  const titlePrefix = document.getElementById('title-input').value || 'タイトル';
+  const sectionLabel = document.getElementById('label-input').value || '';
+  const groups = buildSlideGroups(raw);
+
+  if (!groups.length) {
+    statusEl.textContent = 'Vui lòng nhập nội dung trước.';
+    return;
+  }
+
+  stage.innerHTML = groups.map((g, i) => slideTemplate(g, i, titlePrefix, sectionLabel)).join('');
+  slides = Array.from(stage.querySelectorAll('.slide'));
+  slideTexts = groups.map(g => g.map(s => s.replace(/\[[^\[\]]+\]/g, '')).join(' '));
+  cur = 0;
+  document.getElementById('tot').textContent = slides.length;
+  document.getElementById('cur').textContent = 1;
+  document.getElementById('prev').disabled = true;
+  document.getElementById('next').disabled = slides.length <= 1;
+  document.getElementById('zip-btn').disabled = false;
+  statusEl.textContent = `Đã tạo ${slides.length} slide.`;
+  renderSlideList(groups);
+  document.getElementById('img-btn').disabled = false;
+}
+
+function renderSlideList(groups) {
+  const list = document.getElementById('slide-list');
+  list.innerHTML = groups.map((g, i) => {
+    const preview = g.join(' ').replace(/\[[^\[\]]+\]/g, '').slice(0, 28);
+    return `<label><input type="checkbox" class="slide-check" value="${i}" checked> Slide ${i + 1} — ${escapeHtml(preview)}…</label>`;
+  }).join('');
+}
+
+function selectAllSlides() {
+  document.querySelectorAll('.slide-check').forEach(cb => cb.checked = true);
+}
+
+function deselectAllSlides() {
+  document.querySelectorAll('.slide-check').forEach(cb => cb.checked = false);
+}
+
+function buildImagePrompt(slideText, complexity, hasText, noBorder, extraPrompt) {
+  const styleParts = [
+    'phong cách minh hoạ vector (vector illustration, flat vector art), đường nét rõ, màu sắc tươi sáng, nền đơn giản',
+    complexity === 'complex' ? 'nhiều chi tiết, bối cảnh phong phú' : 'tối thiểu chi tiết, bố cục đơn giản, gọn',
+    hasText === 'yes' ? 'có thể thêm chữ/ký tự ngắn liên quan trong ảnh' : 'không có chữ, không có ký tự, không có text nào trong ảnh'
+  ];
+  if (noBorder) {
+    styleParts.push('hình ảnh tràn đầy toàn bộ khung (full bleed), không có viền, không có khung viền trắng hay viền màu nào quanh ảnh, nội dung sát mép ảnh');
+  }
+  if (extraPrompt) {
+    styleParts.push(extraPrompt);
+  }
+  return `Vẽ một hình minh hoạ thể hiện nội dung câu tiếng Nhật sau: "${slideText}". ${styleParts.join(', ')}.`;
+}
+
+async function generateImages() {
+  const provider = document.getElementById('img-provider').value;
+  const apiKey = document.getElementById('img-key').value.trim();
+  const model = document.getElementById('img-model').value.trim();
+  const complexity = document.getElementById('img-complexity').value;
+  const hasText = document.getElementById('img-text').value;
+  const noBorder = document.getElementById('img-no-border').checked;
+  const extraPrompt = document.getElementById('img-extra-prompt').value.trim();
+  const imgStatus = document.getElementById('img-status');
+  const selected = Array.from(document.querySelectorAll('.slide-check:checked')).map(cb => parseInt(cb.value, 10));
+
+  if (provider !== 'gemini') {
+    imgStatus.textContent = provider === 'claude'
+      ? 'Claude (Anthropic) không có API tạo ảnh — chọn Gemini.'
+      : 'OpenAI bị chặn CORS khi gọi trực tiếp từ trình duyệt (không backend) — chọn Gemini.';
+    return;
+  }
+  if (!apiKey) { imgStatus.textContent = 'Vui lòng nhập API key.'; return; }
+  if (!selected.length) { imgStatus.textContent = 'Vui lòng chọn ít nhất 1 slide.'; return; }
+
+  const btn = document.getElementById('img-btn');
+  btn.disabled = true;
+  let okCount = 0;
+  for (const idx of selected) {
+    imgStatus.textContent = `Đang tạo ảnh cho slide ${idx + 1}/${slides.length}...`;
+    try {
+      const prompt = buildImagePrompt(slideTexts[idx] || '', complexity, hasText, noBorder, extraPrompt);
+      const dataUrl = await callGeminiImage(apiKey, model, prompt);
+      setSlideIllust(idx, dataUrl);
+      okCount++;
+    } catch (e) {
+      imgStatus.textContent = `Lỗi ở slide ${idx + 1}: ${e.message}`;
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  }
+  imgStatus.textContent = `Hoàn tất: ${okCount}/${selected.length} slide đã có ảnh AI.`;
+  btn.disabled = false;
+}
+
+async function callGeminiImage(apiKey, model, prompt) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+    })
+  });
+  if (!res.ok) {
+    const errBody = await res.text();
+    throw new Error(`HTTP ${res.status} — ${errBody.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const imgPart = parts.find(p => p.inlineData);
+  if (!imgPart) throw new Error('API không trả về ảnh (kiểm tra tên model).');
+  return `data:${imgPart.inlineData.mimeType};base64,${imgPart.inlineData.data}`;
+}
+
+function createDraggableImage(dataUrl, leftPct, topPct, widthPct) {
+  const illust = document.createElement('div');
+  illust.className = 'illust';
+  illust.style.position = 'absolute';
+  illust.style.right = 'auto';
+  illust.style.transform = 'none';
+  illust.style.left = leftPct + '%';
+  illust.style.top = topPct + '%';
+  illust.style.width = widthPct + '%';
+  illust.style.cursor = 'move';
+  illust.style.touchAction = 'none';
+  illust.addEventListener('pointerdown', e => startDrag(e, illust, 'move'));
+  illust.addEventListener('click', e => e.stopPropagation());
+
+  const img = document.createElement('img');
+  img.src = dataUrl;
+  img.alt = 'image';
+  img.draggable = false;
+  illust.appendChild(img);
+
+  const handle = document.createElement('div');
+  handle.className = 'resize-handle';
+  handle.addEventListener('pointerdown', e => startDrag(e, illust, 'resize'));
+  handle.addEventListener('click', e => e.stopPropagation());
+  illust.appendChild(handle);
+
+  const delBtn = document.createElement('div');
+  delBtn.className = 'illust-del-btn';
+  delBtn.textContent = '✕';
+  delBtn.title = 'Xoá ảnh này';
+  delBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  delBtn.addEventListener('click', e => { e.stopPropagation(); illust.remove(); });
+  illust.appendChild(delBtn);
+
+  return illust;
+}
+
+function setSlideIllust(idx, dataUrl) {
+  const slide = slides[idx];
+  if (!slide) return;
+  let illust = slide.querySelector('.illust[data-ai="1"]');
+  if (!illust) {
+    illust = createDraggableImage(dataUrl, 80, 32, 18);
+    illust.dataset.ai = '1';
+    slide.appendChild(illust);
+  } else {
+    illust.querySelector('img').src = dataUrl;
+  }
+}
+
+function addUploadedImageToSlide(slide, dataUrl, clientX, clientY) {
+  const rect = slide.getBoundingClientRect();
+  const widthPct = 22;
+  let leftPct = ((clientX - rect.left) / rect.width) * 100 - widthPct / 2;
+  let topPct = ((clientY - rect.top) / rect.height) * 100 - 10;
+  leftPct = Math.max(0, Math.min(100 - widthPct, leftPct));
+  topPct = Math.max(0, Math.min(85, topPct));
+  const illust = createDraggableImage(dataUrl, leftPct, topPct, widthPct);
+  slide.appendChild(illust);
+}
+
+let uploadedImages = {};
+let uploadIdCounter = 0;
+
+function handleUploadFiles(e) {
+  const files = Array.from(e.target.files || []);
+  const tray = document.getElementById('upload-tray');
+  const emptyHint = tray.querySelector('.tray-empty-hint');
+  if (emptyHint) emptyHint.remove();
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const id = 'up' + (uploadIdCounter++);
+      uploadedImages[id] = reader.result;
+      const thumb = document.createElement('img');
+      thumb.className = 'upload-thumb';
+      thumb.src = reader.result;
+      thumb.draggable = true;
+      thumb.title = 'Kéo ảnh này vào slide';
+      thumb.dataset.imgId = id;
+      thumb.addEventListener('dragstart', ev => {
+        ev.dataTransfer.setData('text/plain', id);
+        ev.dataTransfer.effectAllowed = 'copy';
+      });
+      tray.appendChild(thumb);
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value = '';
+}
+
+stage.addEventListener('dragover', e => { e.preventDefault(); });
+stage.addEventListener('drop', e => {
+  e.preventDefault();
+  const id = e.dataTransfer.getData('text/plain');
+  const dataUrl = uploadedImages[id];
+  if (!dataUrl || !slides.length) return;
+  addUploadedImageToSlide(slides[cur], dataUrl, e.clientX, e.clientY);
+});
+
+let dragState = null;
+
+function startDrag(e, el, mode) {
+  e.preventDefault();
+  e.stopPropagation();
+  const slide = el.closest('.slide');
+  if (!slide) return;
+  const slideRect = slide.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  dragState = {
+    el, mode, slideRect,
+    startX: e.clientX,
+    startY: e.clientY,
+    startLeftPct: ((elRect.left - slideRect.left) / slideRect.width) * 100,
+    startTopPct: ((elRect.top - slideRect.top) / slideRect.height) * 100,
+    startWidthPct: (elRect.width / slideRect.width) * 100
+  };
+  document.addEventListener('pointermove', onDragMove);
+  document.addEventListener('pointerup', onDragEnd);
+}
+
+function onDragMove(e) {
+  if (!dragState) return;
+  const { el, mode, slideRect, startX, startY, startLeftPct, startTopPct, startWidthPct } = dragState;
+  const dxPct = ((e.clientX - startX) / slideRect.width) * 100;
+  const dyPct = ((e.clientY - startY) / slideRect.height) * 100;
+  if (mode === 'move') {
+    const newLeft = Math.max(0, Math.min(100 - startWidthPct, startLeftPct + dxPct));
+    const newTop = Math.max(0, Math.min(95, startTopPct + dyPct));
+    el.style.left = newLeft + '%';
+    el.style.top = newTop + '%';
+  } else if (mode === 'resize') {
+    const newWidth = Math.max(5, Math.min(100, startWidthPct + dxPct));
+    el.style.width = newWidth + '%';
+  }
+}
+
+function onDragEnd() {
+  dragState = null;
+  document.removeEventListener('pointermove', onDragMove);
+  document.removeEventListener('pointerup', onDragEnd);
+}
+
+function show(n) {
+  if (!slides.length) return;
+  slides[cur].classList.remove('active');
+  cur = (n + slides.length) % slides.length;
+  slides[cur].classList.add('active');
+  document.getElementById('cur').textContent = cur + 1;
+  document.getElementById('prev').disabled = cur === 0;
+  document.getElementById('next').disabled = cur === slides.length - 1;
+}
+
+function move(dir) { show(cur + dir); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') move(1);
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') move(-1);
+});
+
+stage.addEventListener('click', () => {
+  if (slides.length && cur < slides.length - 1) move(1);
+});
+
+function waitFrame() {
+  return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+}
+
+async function downloadAllZip() {
+  if (!slides.length) return;
+  const genBtn = document.getElementById('gen-btn');
+  const zipBtn = document.getElementById('zip-btn');
+  const originalActive = cur;
+  genBtn.disabled = true;
+  zipBtn.disabled = true;
+  try {
+    const zip = new JSZip();
+    for (let i = 0; i < slides.length; i++) {
+      statusEl.textContent = `Đang chụp slide ${i + 1}/${slides.length}...`;
+      show(i);
+      await waitFrame();
+      const canvas = await html2canvas(slides[i], {
+        width: slides[i].offsetWidth,
+        height: slides[i].offsetHeight,
+        scale: 1280 / slides[i].offsetWidth,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#B8DCF0',
+        logging: false
+      });
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+      zip.file(`slide_${String(i + 1).padStart(2, '0')}.png`, blob);
+    }
+    statusEl.textContent = 'Đang đóng gói ZIP...';
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'slides.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    show(originalActive);
+    statusEl.textContent = `Hoàn tất! Đã tải ${slides.length} slide trong slides.zip.`;
+  } catch (e) {
+    statusEl.textContent = 'Lỗi: ' + e.message;
+  }
+  genBtn.disabled = false;
+  zipBtn.disabled = false;
+}
+
+applySlideStyle();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</body>
+</html>
