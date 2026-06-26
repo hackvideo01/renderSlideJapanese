@@ -402,6 +402,7 @@ ruby rt {
   </div>
   <div class="panel-actions">
     <button class="btn btn-primary" id="img-btn" onclick="generateImages()" disabled>🎨 Tạo hình ảnh</button>
+    <button class="btn" id="img-stop-btn" onclick="stopImageGeneration()" disabled>⏹ Dừng</button>
     <span class="status" id="img-status"></span>
   </div>
   </div>
@@ -769,25 +770,45 @@ async function generateImages() {
   if (!selected.length) { imgStatus.textContent = 'Vui lòng chọn ít nhất 1 slide.'; return; }
 
   const btn = document.getElementById('img-btn');
+  const stopBtn = document.getElementById('img-stop-btn');
   btn.disabled = true;
+  stopBtn.disabled = false;
+  stopRequested = false;
   let okCount = 0;
+  let wasStopped = false;
   for (const idx of selected) {
+    if (stopRequested) { wasStopped = true; break; }
     imgStatus.textContent = `Đang tạo ảnh cho slide ${idx + 1}/${slides.length}...`;
     try {
+      currentAbortController = new AbortController();
       const prompt = buildImagePrompt(slideTexts[idx] || '', complexity, hasText, noBorder, extraPrompt);
-      const dataUrl = await callGeminiImage(apiKey, model, prompt);
+      const dataUrl = await callGeminiImage(apiKey, model, prompt, currentAbortController.signal);
       setSlideIllust(idx, dataUrl);
       okCount++;
     } catch (e) {
+      if (e.name === 'AbortError') { wasStopped = true; break; }
       imgStatus.textContent = `Lỗi ở slide ${idx + 1}: ${e.message}`;
       await new Promise(r => setTimeout(r, 1500));
     }
   }
-  imgStatus.textContent = `Hoàn tất: ${okCount}/${selected.length} slide đã có ảnh AI.`;
+  currentAbortController = null;
+  imgStatus.textContent = wasStopped
+    ? `Đã dừng. Hoàn tất ${okCount}/${selected.length} slide trước khi dừng.`
+    : `Hoàn tất: ${okCount}/${selected.length} slide đã có ảnh AI.`;
+  stopRequested = false;
   btn.disabled = false;
+  stopBtn.disabled = true;
 }
 
-async function callGeminiImage(apiKey, model, prompt) {
+let stopRequested = false;
+let currentAbortController = null;
+
+function stopImageGeneration() {
+  stopRequested = true;
+  if (currentAbortController) currentAbortController.abort();
+}
+
+async function callGeminiImage(apiKey, model, prompt, signal) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
@@ -795,7 +816,8 @@ async function callGeminiImage(apiKey, model, prompt) {
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
-    })
+    }),
+    signal
   });
   if (!res.ok) {
     const errBody = await res.text();
